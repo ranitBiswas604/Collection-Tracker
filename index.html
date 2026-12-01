@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure File Download</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 16px; background: #030712; color: #e0f7ff; font-family: "Segoe UI", Arial, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+    .card { position: relative; z-index: 1; width: 100%; max-width: 380px; padding: 32px 24px;
+      text-align: center; background: rgba(6, 18, 38, .78); border: 1px solid #22d3ee;
+      border-radius: 14px; box-shadow: 0 0 32px rgba(34, 211, 238, .35); }
+    h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; }
+    input, button { width: 100%; padding: 13px; margin-top: 14px; font-size: 16px; border-radius: 8px; }
+    input { background: #020b18; color: #fff; border: 1px solid #1e6f8a; }
+    input:focus { outline: 2px solid #22d3ee; }
+    button { background: #22d3ee; color: #02131c; border: 0; font-weight: bold; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: wait; }
+    #msg { min-height: 22px; }
+    #link { display: none; color: #67e8f9; }
+  </style>
+</head>
+<body>
+  <canvas id="space"></canvas>
+  <main class="card">
+    <h1>Secure Download</h1>
+    <p>Enter your email ID to get the Excel file.</p>
+    <form id="form">
+      <input id="email" type="email" placeholder="Your email ID" aria-label="Email ID" required>
+      <button id="btn" type="submit">Download</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <a id="link">Tap here if the download did not start</a>
+  </main>
+  <script>
+    // PASTE your Apps Script web app URL here (it ends with /exec)
+    var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzijn2eMF_if88a99DrLUwJH6K4kK0SrtgNCKC2ykGqvYcn3mJqiR-8IWtGFODa-7WxOA/exec';
+
+    var btn = document.getElementById('btn');
+    function show(text) { document.getElementById('msg').textContent = text; }
+
+    document.getElementById('form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      btn.disabled = true;
+      document.getElementById('link').style.display = 'none';
+      show('Checking email ID...');
+      fetch(SCRIPT_URL, { method: 'POST', body: document.getElementById('email').value })
+        .then(function (response) { return response.json(); })
+        .then(save)
+        .catch(function () { show('Something went wrong. Please try again.'); })
+        .then(function () { btn.disabled = false; });
+    });
+
+    function save(r) {
+      if (!r.ok) { show(r.message); return; }
+      var link = document.getElementById('link');
+      link.href = 'data:' + r.type + ';base64,' + r.data;
+      link.download = r.name;
+      link.style.display = 'inline';
+      link.click();
+      show('Download started. Downloads left: ' + r.left);
+    }
+
+    // Sci-fi background: warp-speed stars and a moving neon grid
+    var canvas = document.getElementById('space');
+    var ctx = canvas.getContext('2d');
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var w, h, stars = [], offset = 0;
+    function newStar() {
+      return { x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * 0.9 + 0.1 };
+    }
+    for (var i = 0; i < 220; i++) stars.push(newStar());
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      if (still) draw();
+    }
+    function line(x1, y1, x2, y2) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+    function draw() {
+      ctx.fillStyle = '#030712';
+      ctx.fillRect(0, 0, w, h);
+      var cx = w / 2, cy = h * 0.55;
+      stars.forEach(function (s, n) {
+        var oldZ = s.z;
+        s.z -= 0.004;
+        if (s.z < 0.05) { stars[n] = newStar(); stars[n].z = 1; return; }
+        ctx.strokeStyle = 'rgba(180, 240, 255, ' + (1.1 - s.z) + ')';
+        ctx.lineWidth = (1 - s.z) * 2 + 0.5;
+        line(cx + s.x * cx * 0.4 / oldZ, cy + s.y * cy * 0.4 / oldZ,
+             cx + s.x * cx * 0.4 / s.z + 1, cy + s.y * cy * 0.4 / s.z);
+      });
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)';
+      ctx.lineWidth = 1;
+      offset = (offset + 0.008) % 1;
+      for (var r = 0; r < 14; r++) {
+        var y = cy + (h - cy) * Math.pow((r + offset) / 14, 2);
+        line(0, y, w, y);
+      }
+      for (var c = -12; c <= 12; c++) line(cx, cy, cx + c * w / 8, h);
+      if (!still) requestAnimationFrame(draw);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    if (!still) draw();
+  </script>
+</body>
+</html>
